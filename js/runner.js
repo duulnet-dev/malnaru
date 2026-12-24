@@ -27,7 +27,7 @@ function body(k) {
     case 'write': return bubble(k.ko) + area;
     case 'dict': return ears + area;
     case 'match': return `<div class="pairs">${['L', 'R'].map(s => `<div>${k[s].map((t, i) => `<button class="opt" data-r="pair" data-s="${s}" data-i="${i}"${s === 'L' ? ' lang="en"' : ''}>${esc(t)}</button>`).join('')}</div>`).join('')}</div>`;
-    case 'say': return `<div class="word long">${Voice.can ? spk() : ''}<strong lang="en" id="spoken">${esc(k.en)}</strong><em>${esc(k.ko)}</em></div><button class="mic" data-r="mic">${A.icon('mic')}<span id="mict">누르고 말하기</span></button>`;
+    case 'say': return `<div class="word long">${Voice.can ? spk() : ''}<strong lang="en" id="spoken">${esc(k.en)}</strong><em>${esc(k.ko)}</em></div><button class="mic" data-r="mic">${A.icon('mic')}<span id="mict">누르고 말하기</span></button><p class="heard" id="heard" role="status"></p>`;
   }
 }
 function draw() {
@@ -36,7 +36,7 @@ function draw() {
   box.innerHTML = `<header class="bar"><button class="ghost" data-r="quit" aria-label="레슨 닫기">${A.icon('x')}</button><div class="prog" role="progressbar" aria-label="진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i><span style="left:${p}%">${A.boat()}</span></div></header>
   <section class="q ${k.type}"><h1 tabindex="-1">${TITLE[k.type]}</h1>${again ? '<p class="again">아까 틀린 문제예요. 한 번 더 해 봐요.</p>' : ''}${body(k)}</section>
   <footer class="foot" id="foot">${foot(k)}</footer>`;
-  if (['mean', 'sent', 'hearWord', 'hear', 'dict'].includes(k.type)) Voice.say(k.en, rate());
+  if (['mean', 'sent', 'hearWord', 'hear', 'dict', 'say'].includes(k.type)) Voice.say(k.en, rate());
   const a = $('#ans'); if (a) a.focus({ preventScroll: true }); else box.querySelector('h1').focus({ preventScroll: true });
   keep();
 }
@@ -68,12 +68,12 @@ function finish(ok, { v = '', typo = [], soft = false } = {}) {
   const head = ok ? (R.combo > 0 && R.combo % 5 === 0 ? `${R.combo}개 연속 정답!` : typo.length ? '맞았어요, 철자만 살짝!' : PRAISE[(R.i + R.done) % PRAISE.length]) : soft ? '괜찮아요, 넘어가요' : '정답을 보고 가요';
   $('#foot').outerHTML = `<footer class="foot fb ${ok ? 'good' : 'bad'}" id="foot"><div role="status"><h2>${head}</h2><p class="en" lang="en">${line}</p><p>${esc(k.ko)}</p>${typo.length ? `<p>바른 철자: <b lang="en">${typo.map(esc).join(', ')}</b></p>` : ''}</div><div class="acts">${wrote && kind !== 'dict' && kind !== 'hear' ? '<button class="text" data-r="mine">내 답도 맞아요</button>' : ''}${Voice.can ? spk() : ''}<button class="main" id="go" data-r="next">계속</button></div></footer>`;
   $('#go').focus({ preventScroll: true });
-  if (!['mean', 'sent', 'say'].includes(kind) && Voice.can) Voice.say(k.en, rate());
+  if ((!['mean', 'sent', 'say'].includes(kind) || kind === 'say' && !ok) && Voice.can) Voice.say(k.en, rate());
   const pg = box.querySelector('.prog'), p = Math.round(100 * R.done / R.total); pg.firstElementChild.style.width = p + '%'; pg.lastElementChild.style.left = p + '%';
 }
 /* 채점이 놓친 다른 표현이면 스스로 맞은 것으로 바꿉니다. */
 function mine() { const k = q(); if (fb.re) { R.qs.pop(); R.done++; } if (fb.first || fb.counted) R.ok++; R.first[k.id] = true; R.miss = R.miss.filter(m => m[0] !== k.en); Store.grade(k.id, true); next(); }
-function next() { Voice.stop(); R.i++; R.i >= R.qs.length ? end() : draw(); }
+function next() { Voice.stop(); hearing?.cancel(); R.i++; R.i >= R.qs.length ? end() : draw(); }
 function end() {
   Store.ls.del('malnaru:run'); const acc = R.n ? R.ok / R.n : 1, sec = Math.round((Date.now() - R.t0) / 1000), perfect = R.miss.length === 0, pass = R.kind !== 'test' || acc >= .8;
   let xp = 0;
@@ -88,21 +88,23 @@ function end() {
   ${R.miss.length ? `<h2>다시 볼 표현</h2><ul>${R.miss.slice(0, 6).map(([a, b]) => `<li><b lang="en">${esc(a)}</b><span>${esc(b)}</span></li>`).join('')}</ul>` : ''}<button class="main" data-r="close">계속</button></section>`;
   box.querySelector('h1').focus({ preventScroll: true }); box.scrollTop = 0; R = null;
 }
-function close() { Voice.stop(); hearing?.stop(); hearing = null; R = null; fb = null; Store.ls.del('malnaru:run'); box.hidden = true; box.innerHTML = ''; document.body.classList.remove('busy'); $('#app').inert = false; onEnd(); }
+function close() { Voice.stop(); hearing?.cancel(); hearing = null; R = null; fb = null; Store.ls.del('malnaru:run'); box.hidden = true; box.innerHTML = ''; document.body.classList.remove('busy'); $('#app').inert = false; onEnd(); }
 function open(r) { R = r; box.hidden = false; $('#app').inert = true; document.body.classList.add('busy'); draw(); }
 
 /* 듣기나 말하기를 못 하는 상황이면 이번 레슨의 남은 문제를 글자 문제로 바꿉니다. */
 function noEar() { const map = { hear: 'build', dict: 'write', hearWord: 'mean' }; R.qs = R.qs.map((k, i) => i >= R.i && map[k.type] ? E.make(ix, map[k.type], E.item(ix, k.id)) : k); Voice.stop(); draw(); }
-function noSay() { const rest = R.qs.slice(R.i).filter(k => k.type !== 'say'), cut = R.qs.slice(R.i, R.total).filter(k => k.type === 'say').length; R.qs = R.qs.slice(0, R.i).concat(rest); R.total -= cut; hearing?.stop(); hearing = null; R.i >= R.qs.length ? end() : draw(); }
+function noSay() { const rest = R.qs.slice(R.i).filter(k => k.type !== 'say'), cut = R.qs.slice(R.i, R.total).filter(k => k.type === 'say').length; R.qs = R.qs.slice(0, R.i).concat(rest); R.total -= cut; hearing?.cancel(); hearing = null; R.i >= R.qs.length ? end() : draw(); }
+/* 스피커 단추: 마이크가 켜져 있으면 먼저 끄고 들려줍니다. */
+async function play(r) { hearing?.cancel(); if (await Voice.say(q().en, r) === 'mute' && R) App.toast('소리가 나오지 않아요. 기기 음량과 브라우저 탭의 음소거를 확인해 주세요.'); }
 async function mic() {
   if (hearing) { hearing.stop(); return; } Voice.stop(); const me = q(), t = $('#mict');
   hearing = Voice.listen(() => { t.textContent = '듣고 있어요'; box.querySelector('.mic')?.classList.add('on'); }); const h = await hearing; hearing = null;
-  if (!R || q() !== me || fb) return; box.querySelector('.mic').classList.remove('on');
+  if (!R || q() !== me || fb) return; box.querySelector('.mic').classList.remove('on'); t.textContent = '누르고 말하기'; if (h === 'cancel') return;
   if (h === 'blocked') { App.toast('이 기기에서는 말하기 인식을 쓸 수 없어 건너뛰어요.'); noSay(); return; }
   if (!h.length) { t.textContent = '잘 안 들렸어요. 다시 누르기'; return; }
-  const best = h.map(x => E.spoken(x, me.en)).sort((a, b) => b.rate - a.rate)[0];
+  const best = h.map(x => ({ said: x, ...E.spoken(x, me.en) })).sort((a, b) => b.rate - a.rate)[0];
   $('#spoken').innerHTML = best.words.map(([w, y]) => y ? esc(w) : `<mark>${esc(w)}</mark>`).join(' ');
-  if (best.rate >= .7) finish(true); else if ((me.tries = (me.tries || 0) + 1) >= 3) finish(false, { soft: true }); else t.textContent = '표시된 단어를 또렷하게, 한 번 더';
+  $('#heard').textContent = `이렇게 들렸어요: ${best.said}`; if (best.rate >= .7) finish(true); else if ((me.tries = (me.tries || 0) + 1) >= 3) finish(false, { soft: true }); else t.textContent = '표시된 단어를 또렷하게, 한 번 더';
 }
 function pair(b) {
   const k = q(), s = b.dataset.s; if (mt.busy) return; Voice.fx('tap');
@@ -117,7 +119,7 @@ function pair(b) {
 box.addEventListener('click', e => {
   const b = e.target.closest('[data-r]'); if (!b) return; const k = R && q();
   switch (b.dataset.r) {
-    case 'say': Voice.say(k.en, rate()); break; case 'slow': Voice.say(k.en, .7); break;
+    case 'say': play(rate()); break; case 'slow': play(.7); break;
     case 'opt': choose(+b.dataset.i); break;
     case 'tile': { if (fb) return; Voice.fx('tap'); const line = $('#line');
       if (b.parentNode === line) { $('#bank').querySelector(`.slot[data-i="${b.dataset.i}"]`).replaceWith(b); } else { const s = document.createElement('span'); s.className = 'slot'; s.dataset.i = b.dataset.i; s.style.width = b.offsetWidth + 'px'; b.replaceWith(s); line.append(b); } b.focus({ preventScroll: true }); ready(); break; }
