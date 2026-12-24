@@ -130,3 +130,14 @@ ruby{ruby-align:center}rt{font-size:.5em;font-weight:500;line-height:1.1;user-se
 @media(min-width:800px){#nav .lang{display:inline-flex;width:72px;padding:0 4px;justify-content:center;background:var(--soft);flex-direction:row;flex:none;font-size:14px}.top .lang{display:none}}
 @media(min-width:1120px){#nav .lang{width:auto;margin:0 0 10px;font-size:16px;justify-content:space-between;padding:0 14px}}
 .bub [lang=ja]{line-height:1.95}.bub [lang=ja] u{display:inline-block;min-width:84px}
+/* 일본어 회화 */
+.talkhome .lead{margin:4px 0 0}.talkhome .eps{margin-top:14px}.talkhome .lamps{flex:none;margin:0}.eps .next .lamps i{background:rgba(23,50,61,.22)}.eps .next .lamps .on{background:#17323d}.duerow{width:100%;margin-top:14px}
+.hg{display:block;font-weight:500;font-size:16px;color:var(--bank);line-height:1.5}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .hg{color:#8fd0de}}:root[data-theme=dark] .hg{color:#8fd0de}.bub.me .hg{color:inherit}
+.steps{margin:0 0 28px}.scene .talks h2{font-size:22px;margin:26px 0 8px}
+.saycard{padding:22px 20px;border-radius:24px;background:var(--soft);text-align:center}.saycard small{font-size:14px;color:var(--mut)}.saycard .kq{font:400 24px/1.35 var(--jua);margin:6px 0 12px}.saycard strong{display:block;font-size:25px;line-height:1.9}.saycard mark{background:light-dark(#ffcdbb,#7c3520);color:inherit;border-radius:6px}.saycard .acts .soft{background:var(--bg);display:inline-flex;align-items:center;gap:6px}.saycard .hg{font-size:18px}.slot2{display:inline-block;min-width:96px;text-decoration:none;border-bottom:4px solid var(--or)}.hint2{display:block;font-size:17px;margin-top:6px}.hint2 b{font-size:20px}
+#cue .mineturn{margin-bottom:12px;padding:14px 18px}#cue .mineturn .kq{margin:2px 0 4px}#cue .mic{min-height:76px}#cue .acts.mid{margin-top:8px;flex-wrap:wrap}#cue h2.yes{text-align:center}#cue .heard{text-align:center;margin:8px 0;min-height:1.5em}
+.typed{display:flex;gap:10px}.typed input{flex:1;min-height:56px;padding:0 16px;border-radius:17px;border:2px solid var(--line);background:var(--card);font-size:19px}.epend .boat{width:150px}.epend .lamps{margin:4px 0 12px}
+.eps .lamps i{width:10px;height:14px;font-size:0}.talkhome{padding-top:calc(78px + env(safe-area-inset-top))}@media(min-width:800px){.talkhome{padding-top:calc(76px + env(safe-area-inset-top))}}
+.epend .boat{display:block;margin:0 auto 8px}.slot2{height:1.15em;line-height:1;vertical-align:-.2em}
+[data-lang=talk] .top{white-space:nowrap}[data-lang=talk] .top b{margin-left:4px;padding:6px 10px}[data-lang=talk] .top .lang{margin-left:6px;padding:0 6px 0 12px}@media(max-width:379px){[data-lang=talk] .top .logo{font-size:0}[data-lang=talk] .top .lang{margin-left:0}}
+#cue>.acts.mid .text{min-height:44px}

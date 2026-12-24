@@ -94,10 +94,39 @@ const VOICE = new Set(['明日', '家', '後', '辛', '方', '何', '一日', '�
 const say = s => s === 'は' ? 'ハ' : s === 'へ' ? 'ヘ' : s.replace(RUBY, (_, k, r) => VOICE.has(k) ? r.split('/')[0] : k).replace(/[\s{}]/g, '');
 const html = s => esc(s).trim().split(/\s+/).map(t => t.replace(RUBY, (_, k, r) => `<ruby>${k}<rt>${r.split('/')[0]}</rt></ruby>`)).join('<wbr>');
 
+/* ---------- 한글 발음 ---------- */
+const HG = {}; const hg = (ks, hs) => ks.split(' ').forEach((k, i) => { HG[k] = [...hs][i]; });
+hg('あ い う え お か き く け こ さ し す せ そ た ち つ て と な に ぬ ね の は ひ ふ へ ほ ま み む め も や ゆ よ ら り る れ ろ わ を', '아이우에오카키쿠케코사시스세소타치츠테토나니누네노하히후헤호마미무메모야유요라리루레로와오');
+hg('が ぎ ぐ げ ご ざ じ ず ぜ ぞ だ ぢ づ で ど ば び ぶ べ ぼ ぱ ぴ ぷ ぺ ぽ', '가기구게고자지즈제조다지즈데도바비부베보파피푸페포');
+hg('きゃ きゅ きょ しゃ しゅ しょ ちゃ ちゅ ちょ にゃ にゅ にょ ひゃ ひゅ ひょ みゃ みゅ みょ りゃ りゅ りょ ぎゃ ぎゅ ぎょ じゃ じゅ じょ びゃ びゅ びょ ぴゃ ぴゅ ぴょ', '캬큐쿄샤슈쇼차추초냐뉴뇨햐휴효먀뮤묘랴류료갸규교자주조뱌뷰뵤퍄퓨표');
+hg('てぃ でぃ ふぁ ふぃ ふぇ ふぉ うぃ うぇ しぇ ちぇ じぇ', '티디파피페포위웨셰체제');
+const LONG = { あ: 'あ', い: 'いえ', う: 'うお', え: 'え', お: 'お' };
+/* 일본어 문장을 한글 소리로 적습니다. 긴소리는 -로, 조사는 소리대로 와·에·오로 씁니다. */
+function hangul(s) {
+  const out = []; /* 한 글자씩: 한글, 띄어쓰기, 문장 부호 */
+  const kana = k => { if (k === 'いえいえ') { out.push(...'이에이에'); return; } if (k === 'そうる') { out.push(...'소우루'); return; } for (let i = 0; i < k.length;) {
+    const two = HG[k.slice(i, i + 2)] ? 2 : 1, c = k.slice(i, i + two);
+    if (c === 'ー' || (i > 0 && LONG[c]?.includes(VOW[k[i - 1]] || k[i - 1]) && k[i - 1] !== 'ん' && k[i - 1] !== 'っ' && k[i - 1] !== 'ー')) { if (out.at(-1) !== '-') out.push('-'); } else out.push(c === 'ん' || c === 'っ' ? c : HG[c] || c); i += two; } };
+  String(s).replace(/[{}]/g, '').trim().split(/\s+/).forEach((t, n) => { if (n) out.push(' ');
+    const m = t.match(/^(.*?)([。、？！]*)$/), w = m[1];
+    if (JOSA[w]) out.push(HG[JOSA[w]]);
+    else { const tail = TAIL.test(w) || w === 'それでは' || w === 'では', body = tail ? w.slice(0, -1) : w; let at = 0; for (const x of body.matchAll(RUBY)) { kana(hira(body.slice(at, x.index))); kana(hira(x[2].split('/')[0])); at = x.index + x[0].length; } kana(hira(body.slice(at))); if (tail) out.push('와'); }
+    for (const p of m[2]) out.push({ '。': '.', '、': ',', '？': '?', '！': '!' }[p]);
+  });
+  /* ん과 っ을 앞 글자의 받침으로 붙입니다. ん은 뒤에 오는 소리에 따라 ㄴ, ㅁ, ㅇ이 됩니다. */
+  const INI = c => c && /[가-힣]/.test(c) ? Math.floor((c.charCodeAt(0) - 0xac00) / 588) : -1, res = [];
+  out.forEach((c, i) => { if (c !== 'ん' && c !== 'っ') { res.push(c); return; }
+    let j = i + 1; while (out[j] === ' ') j++; const v = INI(out[j]), jong = c === 'っ' ? 19 : [6, 7, 8, 17].includes(v) ? 16 : v < 0 || [0, 1, 15].includes(v) || (v === 11 && j === i + 1) ? 21 : 4;
+    let b = res.length - 1; while (res[b] === ' ') b--; if (b >= 0 && /[가-힣]/.test(res[b]) && (res[b].charCodeAt(0) - 0xac00) % 28 === 0) res[b] = String.fromCharCode(res[b].charCodeAt(0) + jong); else res.push(c === 'っ' ? '' : jong === 16 ? '음' : jong === 21 ? '응' : '은'); });
+  return res.join('').replace(/ {2,}/g, ' ').replace(/ ([.,?!])/g, '$1');
+}
+
 const LANGS = {
-  en: { id: 'en', name: '영어', speech: 'en-US', re: /^en([-_]|$)/i, sep: ' ', html: esc, plain: s => s, say: s => s, pass: .7, voices: v => (/en[-_]US/i.test(v.lang) ? 4 : 0) + (/google|samantha|aria|jenny|ava/i.test(v.name) ? 3 : 0), type: '영어로 입력하세요', hello: 'Hello! Nice to meet you.' },
-  ja: { id: 'ja', name: '일본어', speech: 'ja-JP', re: /^ja([-_]|$)/i, sep: '', html, plain: s => base(s).replace(/[\s{}]/g, ''), read, say, pass: .6, voices: v => /nanami|keita|google|kyoko|o-?ren|hattori/i.test(v.name) ? 3 : 0, type: '로마자로 치면 가나로 바뀌어요 (예: sushi)', hello: 'こんにちは。はじめまして。', fold, cut, check, diff, spoken, toKana, romaji }
+  en: { id: 'en', code: 'en', name: '영어', title: '영어', speech: 'en-US', re: /^en([-_]|$)/i, sep: ' ', html: esc, plain: s => s, say: s => s, pass: .7, voices: v => (/en[-_]US/i.test(v.lang) ? 4 : 0) + (/google|samantha|aria|jenny|ava/i.test(v.name) ? 3 : 0), type: '영어로 입력하세요', hello: 'Hello! Nice to meet you.' },
+  ja: { id: 'ja', code: 'ja', name: '일본어', title: '일본어', speech: 'ja-JP', re: /^ja([-_]|$)/i, sep: '', html, plain: s => base(s).replace(/[\s{}]/g, ''), read, say, pass: .6, voices: v => /nanami|keita|google|kyoko|o-?ren|hattori/i.test(v.name) ? 3 : 0, type: '로마자로 치면 가나로 바뀌어요 (예: sushi)', hello: 'こんにちは。はじめまして。', fold, cut, check, diff, spoken, toKana, romaji, hangul }
 };
+/* 회화는 일본어의 글자, 소리, 채점을 그대로 쓰고 기록만 따로 둡니다. */
+LANGS.talk = { ...LANGS.ja, id: 'talk', title: '일본어 회화' };
 root.LANGS = LANGS; let id = 'en'; try { id = localStorage.getItem('malnaru:lang') || 'en'; } catch {}
 root.LANG = LANGS[id] || LANGS.en;
 })(typeof window === 'undefined' ? module.exports : window);

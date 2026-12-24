@@ -1,11 +1,11 @@
 /* 문제 풀이 화면. R은 순수한 JSON이라 새로 고쳐도 이어집니다. */
 (function () {
 const E = Engine, A = Art, $ = s => document.querySelector(s), box = $('#run');
-const T = s => LANG.html(s), JA = LANG.id === 'ja', LN = `lang="${LANG.id}"`, RUN = 'malnaru:run' + (JA ? ':ja' : ''), QUIET = ['say', 'trace'];
+const T = s => LANG.html(s), JA = LANG.code === 'ja', LN = `lang="${LANG.code}"`, RUN = 'malnaru:run' + (JA ? ':' + LANG.id : ''), QUIET = ['say', 'trace'];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let R = null, ix = null, sel = null, fb = null, mt = null, hearing = null, onEnd = () => {};
 const rate = () => Store.s.set.rate, q = () => R.qs[R.i];
-const TITLE = { mean: '무슨 뜻일까요?', hearWord: '들리는 단어의 뜻을 골라요', pick: LANG.name + '로 어떻게 말할까요?', sent: '문장의 뜻을 골라요', build: LANG.name + ' 문장을 만들어요', hear: '들리는 대로 문장을 만들어요', blank: '빈칸에 들어갈 말을 골라요', fill: '빈칸을 직접 채워요', write: LANG.name + '로 써 보세요', dict: '들리는 대로 써 보세요', match: '짝을 찾아 눌러요', say: '소리 내어 말해 보세요', trace: '손가락이나 마우스로 따라 써요', read: '어떻게 읽을까요?', hearKana: '들리는 글자를 골라요' };
+const TITLE = { mean: '무슨 뜻일까요?', hearWord: '들리는 단어의 뜻을 골라요', pick: LANG.name + '로 어떻게 말할까요?', sent: '문장의 뜻을 골라요', build: LANG.name + ' 문장을 만들어요', hear: '들리는 대로 문장을 만들어요', blank: '빈칸에 들어갈 말을 골라요', fill: '빈칸을 직접 채워요', write: LANG.name + '로 써 보세요', dict: '들리는 대로 써 보세요', match: '짝을 찾아 눌러요', say: '소리 내어 말해 보세요', tell: LANG.name + '로 말해 보세요', trace: '손가락이나 마우스로 따라 써요', read: '어떻게 읽을까요?', hearKana: '들리는 글자를 골라요' };
 const KANA = { mean: '어떻게 읽을까요?', pick: '어느 글자일까요?', build: '글자를 이어 낱말을 만들어요', hear: '들리는 대로 글자를 이어요', write: '가나로 써 보세요' };
 const title = k => k.kana && KANA[k.type] || TITLE[k.type];
 const PRAISE = ['물살 탔어요!', '좋아요, 그대로!', '정확해요!', '순풍이에요!'];
@@ -33,6 +33,7 @@ function body(k) {
     case 'write': return bubble(k.ko) + area;
     case 'dict': return ears + area;
     case 'match': return `<div class="pairs">${['L', 'R'].map(s => `<div>${k[s].map((t, i) => `<button class="opt" data-r="pair" data-s="${s}" data-i="${i}"${s === 'L' ? ' ' + LN : ''}><span>${s === 'L' ? T(t) : esc(t)}</span></button>`).join('')}</div>`).join('')}</div>`;
+    case 'tell': return `${bubble(k.ko)}<button class="mic" data-r="mic">${A.icon('mic')}<span id="mict">누르고 말하기</span></button><p class="heard" id="heard" role="status"></p>`;
     case 'say': return `<div class="word long">${Voice.can ? spk() : ''}<strong ${LN} id="spoken">${T(k.en)}</strong><em>${esc(k.ko)}</em></div><button class="mic" data-r="mic">${A.icon('mic')}<span id="mict">누르고 말하기</span></button><p class="heard" id="heard" role="status"></p>`;
   }
 }
@@ -47,7 +48,7 @@ function draw() {
   const a = $('#ans'); if (a) a.focus({ preventScroll: true }); else box.querySelector('h1').focus({ preventScroll: true });
   keep();
 }
-const foot = k => k.type === 'match' ? '<p class="hint">' + (q().pairs.some(p => /\(/.test(p[1])) && JA ? '글자와 소리를' : LANG.name + '와 뜻을') + ' 하나씩 눌러 짝지어요.</p>' : `${k.type === 'trace' ? '<button class="text" data-r="notrace">넘어가기</button><button class="soft" data-r="wipe">지우기</button>' : ['hear', 'dict', 'hearWord', 'hearKana'].includes(k.type) ? '<button class="text" data-r="noear">지금은 못 들어요</button>' : k.type === 'say' ? '<button class="text" data-r="nosay">지금은 못 말해요</button>' : '<button class="text" data-r="skip">모르겠어요</button>'}<button class="main" id="go" data-r="check" disabled>확인</button>`;
+const foot = k => k.type === 'match' ? '<p class="hint">' + (q().pairs.some(p => /\(/.test(p[1])) && JA ? '글자와 소리를' : LANG.name + '와 뜻을') + ' 하나씩 눌러 짝지어요.</p>' : `${k.type === 'trace' ? '<button class="text" data-r="notrace">넘어가기</button><button class="soft" data-r="wipe">지우기</button>' : ['hear', 'dict', 'hearWord', 'hearKana'].includes(k.type) ? '<button class="text" data-r="noear">지금은 못 들어요</button>' : k.type === 'tell' ? '<button class="text" data-r="nosay">지금은 못 말해요</button><button class="text" data-r="skip">모르겠어요</button>' : k.type === 'say' ? '<button class="text" data-r="nosay">지금은 못 말해요</button>' : '<button class="text" data-r="skip">모르겠어요</button>'}<button class="main" id="go" data-r="check" disabled>확인</button>`;
 const val = () => { const k = q(); if (k.type === 'trace') return ink?.good ? 'ok' : ''; if (k.opts) return sel == null ? '' : k.opts[sel]; if (k.tiles) return [...document.querySelectorAll('#line .tile')].map(b => k.tiles[b.dataset.i]).join(' '); return $('#ans')?.value.trim() || ''; };
 const ready = () => { const g = $('#go'); if (g) g.disabled = !val(); };
 
@@ -109,7 +110,7 @@ function open(r) { R = r; box.hidden = false; $('#app').inert = true; document.b
 
 /* 듣기나 말하기를 못 하는 상황이면 이번 레슨의 남은 문제를 글자 문제로 바꿉니다. */
 function noEar() { const map = { hear: 'build', dict: 'write', hearWord: 'mean', hearKana: 'pick' }; R.qs = R.qs.map((k, i) => i >= R.i && map[k.type] ? E.make(ix, map[k.type], E.item(ix, k.id)) : k); Voice.stop(); draw(); }
-function noSay() { const rest = R.qs.slice(R.i).filter(k => k.type !== 'say'), cut = R.qs.slice(R.i, R.total).filter(k => k.type === 'say').length; R.qs = R.qs.slice(0, R.i).concat(rest); R.total -= cut; hearing?.cancel(); hearing = null; R.i >= R.qs.length ? end() : draw(); }
+function noSay() { R.qs = R.qs.map((k, i) => i >= R.i && k.type === 'tell' ? E.make(ix, 'build', E.item(ix, k.id)) : k); if (q().type === 'build') { hearing?.cancel(); hearing = null; draw(); return; } const rest = R.qs.slice(R.i).filter(k => k.type !== 'say'), cut = R.qs.slice(R.i, R.total).filter(k => k.type === 'say').length; R.qs = R.qs.slice(0, R.i).concat(rest); R.total -= cut; hearing?.cancel(); hearing = null; R.i >= R.qs.length ? end() : draw(); }
 /* 스피커 단추: 마이크가 켜져 있으면 먼저 끄고 들려줍니다. */
 async function play(r) { hearing?.cancel(); if (await Voice.say(q().en, r) === 'mute' && R) App.toast('소리가 나오지 않아요. 기기 음량과 브라우저 탭의 음소거를 확인해 주세요.'); }
 async function mic() {
@@ -118,9 +119,9 @@ async function mic() {
   if (!R || q() !== me || fb) return; box.querySelector('.mic').classList.remove('on'); t.textContent = '누르고 말하기'; if (h === 'cancel') return;
   if (h === 'blocked') { App.toast('이 기기에서는 말하기 인식을 쓸 수 없어 건너뛰어요.'); noSay(); return; }
   if (!h.length) { t.textContent = '잘 안 들렸어요. 다시 누르기'; return; }
-  const best = h.map(x => ({ said: x, ...E.spoken(x, me.en) })).sort((a, b) => b.rate - a.rate)[0];
-  $('#spoken').innerHTML = best.words.map(([w, y]) => y ? T(w) : `<mark>${T(w)}</mark>`).join(LANG.sep);
-  $('#heard').textContent = `이렇게 들렸어요: ${best.said}`; if (best.rate >= LANG.pass) finish(true); else if ((me.tries = (me.tries || 0) + 1) >= 3) finish(false, { soft: true }); else t.textContent = '표시된 단어를 또렷하게, 한 번 더';
+  const best = h.flatMap(x => (me.ans || [me.en]).map(a => ({ said: x, ...E.spoken(x, a) }))).sort((a, b) => b.rate - a.rate)[0];
+  if (me.type === 'say') $('#spoken').innerHTML = best.words.map(([w, y]) => y ? T(w) : `<mark>${T(w)}</mark>`).join(LANG.sep);
+  $('#heard').textContent = `이렇게 들렸어요: ${best.said}`; if (best.rate >= LANG.pass) finish(true); else if ((me.tries = (me.tries || 0) + 1) >= 3) finish(false, { soft: true }); else t.textContent = me.type === 'tell' ? '조금 달라요. 한 번 더' : '표시된 단어를 또렷하게, 한 번 더';
 }
 function pair(b) {
   const k = q(), s = b.dataset.s; if (mt.busy) return; Voice.fx('tap');
@@ -172,7 +173,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape') box.querySelector('[data-r=quit]')?.click();
 });
 const fresh = (kind, qs, x = {}) => ({ kind, qs, i: 0, done: 0, total: qs.length, n: 0, ok: 0, combo: 0, best: 0, first: {}, miss: [], t0: Date.now(), ...x });
-window.Runner = { esc, set index(v) { ix = v; }, set done(f) { onEnd = f; }, opts: () => ({ sound: Voice.can, speak: Store.s.set.speak && Voice.mic }),
+window.Runner = { esc, get index() { return ix; }, set index(v) { ix = v; }, set done(f) { onEnd = f; }, opts: () => ({ sound: Voice.can, speak: Store.s.set.speak && Voice.mic }),
   lesson(L, lv) { open(fresh('lesson', E.lesson(ix, L, lv, this.opts()), { ref: L.id, lv })); },
   test(ui) { open(fresh('test', E.unitTest(ix, ui, this.opts()), { ref: ix.course.units[ui].id })); },
   review(ids) { open(fresh('review', E.reviewSet(ix, ids, Store.s.box, this.opts()))); },

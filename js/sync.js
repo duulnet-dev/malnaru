@@ -44,7 +44,7 @@ async function push() {
   const body = S.export(); let r; dirty = false;
   try {
     if (myId) r = await api('/upload/drive/v3/files/' + encodeURIComponent(myId) + '?uploadType=media&fields=id,md5Checksum', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
-    else { const b = 'mn' + Math.random().toString(36).slice(2); r = await api('/upload/drive/v3/files?uploadType=multipart&fields=id,md5Checksum', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: mine, parents: [folders[0]], mimeType: 'application/json', description: '말나루 ' + LANG.name + ' 앱의 학습 기록이에요. 지우거나 고치지 마세요.' })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--` }); }
+    else { const b = 'mn' + Math.random().toString(36).slice(2); r = await api('/upload/drive/v3/files?uploadType=multipart&fields=id,md5Checksum', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: mine, parents: [folders[0]], mimeType: 'application/json', description: '말나루 ' + LANG.title + ' 앱의 학습 기록이에요. 지우거나 고치지 마세요.' })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--` }); }
     const j = await r.json(); myId = j.id; seen[j.id] = j.md5Checksum;
   } catch (e) { dirty = true; if (e.status === 404) { myId = null; folders = null; } throw e; }
 }

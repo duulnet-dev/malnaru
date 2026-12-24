@@ -5,7 +5,7 @@ const syn = window.speechSynthesis, inClaude = !!window.claude?.use;
 const load = () => { voices = syn ? syn.getVoices().filter(v => LANG.re.test(v.lang)) : []; };
 if (syn) { load(); syn.addEventListener?.('voiceschanged', load); }
 if (inClaude) claude.use('tts').then(t => { tts = t; }).catch(() => {});
-const VKEY = 'malnaru:voice:' + LANG.id, score = v => (Store.ls.get(VKEY) === v.voiceURI ? 99 : 0) + (/natural|neural|premium|enhanced/i.test(v.name) ? 6 : 0) + LANG.voices(v);
+const VKEY = 'malnaru:voice:' + LANG.code, score = v => (Store.ls.get(VKEY) === v.voiceURI ? 99 : 0) + (/natural|neural|premium|enhanced/i.test(v.name) ? 6 : 0) + LANG.voices(v);
 const ranked = () => voices.slice().sort((a, b) => (mute.has(a.voiceURI) - mute.has(b.voiceURI)) || score(b) - score(a));
 const talking = on => document.body.classList.toggle('talking', on);
 /* 멈춘 직후에 바로 말하면 소리가 빠지는 브라우저가 있어 잠깐 쉽니다. */
@@ -24,13 +24,13 @@ window.Voice = {
   get list() { return ranked().map(v => [v.voiceURI, v.name]); }, choose(uri) { Store.ls.set(VKEY, uri); }, onVoices(f) { syn?.addEventListener?.('voiceschanged', f); },
   get mic() { return !!SR && !noMic; },
   /* 소리가 안 나면 다른 목소리로 바꿔 가며 읽고, 끝내 안 나면 'mute'를 돌려줍니다. */
-  async say(text, rate = 1, pitch = 1) {
+  async say(text, rate = 1, pitch = 1, other = false) {
     const me = ++cur; talking(false); text = LANG.say(text);
-    if (tts) { try { talking(true); await tts.speak(text, { rate: Math.max(.7, rate), language: LANG.id }); return 'done'; } catch (e) { if (e?.code === 'not_granted') tts = null; return me === cur ? 'mute' : 'cut'; } finally { if (me === cur) talking(false); } }
+    if (tts) { try { talking(true); await tts.speak(text, { rate: Math.max(.7, rate), language: LANG.code }); return 'done'; } catch (e) { if (e?.code === 'not_granted') tts = null; return me === cur ? 'mute' : 'cut'; } finally { if (me === cur) talking(false); } }
     if (!syn || !voices.length) return 'mute';
     hush(); const wait = quiet - Date.now(); if (wait > 0) { await new Promise(r => setTimeout(r, wait)); if (me !== cur) return 'cut'; }
-    let r = 'mute';
-    for (const v of ranked().slice(0, 3)) { r = await speak(text, rate, pitch, v, me); if (r !== 'mute') { if (r === 'done') mute.delete(v.voiceURI); break; } mute.add(v.voiceURI); syn.cancel(); }
+    let r = 'mute'; const line = ranked(); if (other && line[1] && !mute.has(line[1].voiceURI)) line.unshift(...line.splice(1, 1)); /* 대화 상대는 되도록 다른 목소리로 */
+    for (const v of line.slice(0, 3)) { r = await speak(text, rate, pitch, v, me); if (r !== 'mute') { if (r === 'done') mute.delete(v.voiceURI); break; } mute.add(v.voiceURI); syn.cancel(); }
     if (me === cur) talking(false); return r;
   },
   /* 긴 글은 문장마다 나눠 읽습니다. 한 번에 넘기면 중간에 끊기는 브라우저가 있습니다. */

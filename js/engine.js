@@ -1,7 +1,7 @@
 /* 순수 로직: 문제 만들기, 채점, 복습 간격, 기록 합치기. 화면과 저장소를 모릅니다. */
 (function (root) {
 /* 지금 배우는 언어. 채점과 낱말 나누기가 언어마다 다릅니다. */
-let L = root.LANG || { id: 'en' }; const lang = () => L, ja = () => L.id === 'ja';
+let L = root.LANG || { id: 'en', code: 'en' }; const lang = () => L, ja = () => L.code === 'ja';
 const DAY = 864e5, GAPS = [0, 1, 3, 7, 14, 30, 60];
 const shuffle = (a, r = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const dayKey = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -112,7 +112,7 @@ function make(ix, type, it, r = Math.random) {
     const w = t[k].replace(/[.,?!]/g, ''); q.pre = t.slice(0, k).join(' '); q.post = t[k].slice(w.length) + ' ' + t.slice(k + 1).join(' '); q.word = w; q.ans = [w];
     if (type === 'blank') { q.opts = shuffle([w, ...pickOthers(solo, { en: w.toLowerCase() }, 'en', 3, r).map(x => x.en)], r); q.a = w; }
   }
-  if (type === 'write') q.ans = it.ans;
+  if (type === 'write' || type === 'tell') q.ans = it.ans;
   if (type === 'dict') q.ans = [it.en];
   return q;
 }
@@ -152,6 +152,7 @@ function reviewSet(ix, ids, box, o = {}, r = Math.random) {
   return ids.map(id => { const it = item(ix, id), b = (box[id] || {}).b || 0; let t;
     const quiet = o.sound === false;
     if (it.kana) t = id[0] === 'w' ? (b < 2 ? ['mean', 'pick'] : ['pick', quiet ? 'mean' : 'hearKana']) : b < 2 ? ['read', 'build'] : ['read', quiet ? 'write' : 'dict'];
+    else if (L.id === 'talk' && id[0] === 's' && o.speak) t = b < 2 ? ['build', 'tell'] : ['tell'];
     else if (id[0] === 's') t = b < 2 ? ['build', 'blank'] : b < 4 ? ['fill', 'build', ...(o.sound === false ? [] : ['hear'])] : ['write', 'fill'];
     else t = b < 2 ? ['mean'] : ['pick', 'mean', ...(o.sound === false ? [] : ['hearWord'])];
     return make(ix, t[Math.floor(r() * t.length)], it, r); });
