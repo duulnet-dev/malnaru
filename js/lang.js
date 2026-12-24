@@ -69,8 +69,12 @@ function orders(t) {
 const ME = '私[わたし]';
 function check(input, answers, known, strict) {
   const got = fold(input); if (!got) return { ok: false, typo: [] };
+  /* konya처럼 ん 뒤가 헷갈리는 로마자는 로마자끼리도 견줍니다. */
+  const rg = /[一-龯々]/.test(got) ? null : romaji(got), sound = t => romaji(t.map(x => fold(read(x))).join(''));
   for (const a of answers) for (let t of strict ? [cut(a)] : orders(cut(a))) {
+    if (rg && rg === sound(t)) return { ok: true, typo: [] };
     const pre = strict ? '' : '(?:(?:私|わたし)[はわ])?'; if (!strict && t[0] === ME && t[1] === 'は' && t.length > 2) t = t.slice(2);
+    if (rg && rg === sound(t)) return { ok: true, typo: [] };
     if (new RegExp('^' + pre + t.map(x => pat(x)).join('') + '$').test(got)) return { ok: true, typo: [] };
     const m = got.match(new RegExp('^' + pre + t.map(x => pat(x, true)).join('') + '$')); if (m) return { ok: true, typo: [...new Set(m.slice(1).map(x => ({ わ: 'は', え: 'へ', お: 'を' })[x]).filter(Boolean))] };
   }

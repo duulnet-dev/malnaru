@@ -129,3 +129,4 @@ ruby{ruby-align:center}rt{font-size:.5em;font-weight:500;line-height:1.1;user-se
 #vs{min-height:44px;max-width:min(260px,60vw);padding:0 10px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:inherit;font:inherit}#voice small{flex-basis:100%;font-weight:400;color:var(--mut)}
 @media(min-width:800px){#nav .lang{display:inline-flex;width:72px;padding:0 4px;justify-content:center;background:var(--soft);flex-direction:row;flex:none;font-size:14px}.top .lang{display:none}}
 @media(min-width:1120px){#nav .lang{width:auto;margin:0 0 10px;font-size:16px;justify-content:space-between;padding:0 14px}}
+.bub [lang=ja]{line-height:1.95}.bub [lang=ja] u{display:inline-block;min-width:84px}

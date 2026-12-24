@@ -7,6 +7,7 @@ test('로마자를 가나로 바꾼다', () => { for (const [r, k] of [['konnich
 test('한자, 가나, 로마자, 조사 소리, 순서 차이를 받아 준다', () => {
   for (const x of ['私は3時に駅で友だちに会います', 'さんじにえきでともだちにあいます', 'eki de sanji ni tomodachi ni aimasu', '三時に駅で友達に会います'.replace('友達', '友だち')]) A.ok(E.check(x, [a]).ok, x);
   A.deepEqual(E.check('えきえいきます', ['駅[えき] へ 行[い]きます。']), { ok: true, typo: ['へ'] });
+  A.ok(E.check('こにゃ', ['今夜[こんや]']).ok); A.ok(!E.check('こや', ['今夜[こんや]']).ok);
   A.ok(!E.check('三時に駅で友だちに会います', [a], null, true).ok); A.ok(!E.check('三時に駅を友だちに会います', [a]).ok); A.ok(!E.check('', [a]).ok);
 });
 const seen = q => {
