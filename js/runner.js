@@ -52,10 +52,11 @@ function judge(skip) {
 function finish(ok, { v = '', typo = [], soft = false } = {}) {
   const k = q(); if (fb) return; Voice.fx(ok ? 'ok' : 'no'); Voice.stop();
   const first = !(k.id in R.first), kind = k.type;
-  if (first && kind !== 'say') { R.first[k.id] = ok; R.n++; if (ok) R.ok++; if (ix.words[k.id] || ix.sents[k.id] || ix.gloss[k.id]) Store.grade(k.id, ok); }
+  if (first && kind !== 'say') { R.first[k.id] = ok; R.n++; if (ok) R.ok++; if (R.kind !== 'place' && E.item(ix, k.id)) Store.grade(k.id, ok); }
   else if (kind !== 'say' && R.i < R.total) { R.n++; if (ok) R.ok++; }
   R.combo = ok ? R.combo + 1 : 0; R.best = Math.max(R.best, R.combo);
-  const re = !ok && R.kind !== 'test' && !soft;
+  if (R.kind === 'place' && ok) R.hit++;
+  const re = !ok && R.kind !== 'test' && R.kind !== 'place' && !soft;
   if (re) R.qs.push({ ...k }); if (!re) R.done++;
   if (!ok && !R.miss.some(m => m[0] === k.en)) R.miss.push([k.en, k.ko]);
   fb = { ok, re, first, counted: R.i < R.total };
@@ -72,17 +73,25 @@ function finish(ok, { v = '', typo = [], soft = false } = {}) {
   const pg = box.querySelector('.prog'), p = Math.round(100 * R.done / R.total); pg.firstElementChild.style.width = p + '%'; pg.lastElementChild.style.left = p + '%';
 }
 /* 채점이 놓친 다른 표현이면 스스로 맞은 것으로 바꿉니다. */
-function mine() { const k = q(); if (fb.re) { R.qs.pop(); R.done++; } if (fb.first || fb.counted) R.ok++; R.first[k.id] = true; R.miss = R.miss.filter(m => m[0] !== k.en); Store.grade(k.id, true); next(); }
-function next() { Voice.stop(); hearing?.cancel(); R.i++; R.i >= R.qs.length ? end() : draw(); }
+function mine() { const k = q(); if (R.kind === 'place') { R.hit++; next(); return; } if (fb.re) { R.qs.pop(); R.done++; } if (fb.first || fb.counted) R.ok++; R.first[k.id] = true; R.miss = R.miss.filter(m => m[0] !== k.en); Store.grade(k.id, true); next(); }
+function next() { Voice.stop(); hearing?.cancel(); R.i++;
+  if (R.kind === 'place' && R.i >= R.qs.length) { R.p = E.placeNext(R.p, R.hit >= 2); R.hit = 0; if (R.p.lo < R.p.hi) R.qs.push(...E.placeSet(ix, E.placeUnit(R.p))); else { placed(); return; } }
+  R.i >= R.qs.length ? end() : draw(); }
+/* 배치 시험 결과: 앞 단원을 통과한 것으로 둘지 직접 고릅니다. */
+function placed() {
+  const n = R.p.lo, us = ix.course.units, u = us[n]; Store.ls.del('malnaru:run'); Voice.fx('win'); R = null;
+  box.innerHTML = `<section class="end">${A.boat('joy', 'hop')}<h1 tabindex="-1">${!u ? '모든 단원을 통과했어요' : n ? `${n + 1}단원부터 시작하면 좋아요` : '첫 단원부터 차근차근 가요'}</h1><p>${!u ? '마지막 구간에서 마음껏 연습해요.' : `「${esc(u.t)}」 단원이 지금 실력에 맞아요.`}${n ? ' 앞 단원은 언제든 돌아가서 복습할 수 있어요.' : ''}</p><div class="acts mid">${n ? `<button class="soft" data-r="close">처음부터 할래요</button><button class="main" data-r="place" data-n="${n}">여기서 시작하기</button>` : '<button class="main" data-r="close">시작하기</button>'}</div></section>`;
+  box.querySelector('h1').focus({ preventScroll: true }); box.scrollTop = 0;
+}
 function end() {
   Store.ls.del('malnaru:run'); const acc = R.n ? R.ok / R.n : 1, sec = Math.round((Date.now() - R.t0) / 1000), perfect = R.miss.length === 0, pass = R.kind !== 'test' || acc >= .8;
   let xp = 0;
-  if (R.kind === 'lesson') xp = 10 + 2 * (R.lv - 1) + (perfect ? 5 : 0); if (R.kind === 'review') xp = Math.min(10, Math.max(3, R.total)); if (R.kind === 'test') xp = pass ? 20 : 5;
+  if (R.kind === 'lesson') xp = 10 + 2 * (R.lv - 1) + (perfect ? 5 : 0); if (R.kind === 'review') xp = Math.min(10, Math.max(3, R.total)); if (R.kind === 'test') xp = pass ? 20 : 5; if (R.kind === 'drama') xp = 5;
   const before = E.dayStat(Store.s, E.dayKey()).xp;
   Store.bump({ xp, les: R.kind === 'lesson' ? 1 : 0, perf: perfect ? 1 : 0, rev: R.kind === 'review' ? 1 : 0, n: R.n, ok: R.ok });
   if (R.kind === 'lesson') Store.raise('les', R.ref, Math.min(3, R.lv)); if (R.kind === 'test' && pass) Store.raise('test', R.ref, 1);
   const st = E.streak(Store.s), goal = Store.s.set.goal; Voice.fx(pass ? 'win' : 'no');
-  box.innerHTML = `<section class="end ${pass ? '' : 'retry'}">${A.boat(pass ? 'joy' : 'oops', 'hop')}<h1 tabindex="-1">${!pass ? '조금만 더 연습해요' : R.kind === 'test' ? '다음 뱃길이 열렸어요!' : perfect ? '한 번도 안 틀렸어요!' : '나루를 건넜어요!'}</h1>
+  box.innerHTML = `<section class="end ${pass ? '' : 'retry'}">${A.boat(pass ? 'joy' : 'oops', 'hop')}<h1 tabindex="-1">${!pass ? '조금만 더 연습해요' : R.kind === 'test' ? '다음 뱃길이 열렸어요!' : R.kind === 'drama' ? '대사가 입에 붙었어요!' : perfect ? '한 번도 안 틀렸어요!' : '나루를 건넜어요!'}</h1>
   <p>${!pass ? '열 문제 중 여덟 문제를 맞히면 통과예요. 틀린 문장은 복습에 넣어 뒀어요.' : before < goal && before + xp >= goal ? '오늘 목표를 채웠어요.' : `오늘 ${before + xp}점, 목표는 ${goal}점이에요.`}</p>
   <dl><div><dt>점수</dt><dd>+${xp}</dd></div><div><dt>정답률</dt><dd>${Math.round(acc * 100)}%</dd></div><div><dt>걸린 시간</dt><dd>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</dd></div><div><dt>연속 학습</dt><dd>${st.n}일</dd></div></dl>
   ${R.miss.length ? `<h2>다시 볼 표현</h2><ul>${R.miss.slice(0, 6).map(([a, b]) => `<li><b lang="en">${esc(a)}</b><span>${esc(b)}</span></li>`).join('')}</ul>` : ''}<button class="main" data-r="close">계속</button></section>`;
@@ -124,8 +133,8 @@ box.addEventListener('click', e => {
     case 'tile': { if (fb) return; Voice.fx('tap'); const line = $('#line');
       if (b.parentNode === line) { $('#bank').querySelector(`.slot[data-i="${b.dataset.i}"]`).replaceWith(b); } else { const s = document.createElement('span'); s.className = 'slot'; s.dataset.i = b.dataset.i; s.style.width = b.offsetWidth + 'px'; b.replaceWith(s); line.append(b); } b.focus({ preventScroll: true }); ready(); break; }
     case 'pair': pair(b); break; case 'mic': mic(); break; case 'check': judge(); break; case 'skip': judge(true); break; case 'next': next(); break; case 'mine': mine(); break;
-    case 'noear': noEar(); break; case 'nosay': noSay(); break; case 'close': close(); break;
-    case 'quit': App.ask('레슨을 그만둘까요?', '이번 레슨은 처음부터 다시 해야 해요. 푼 문제의 복습 기록은 남아요.', '그만두기', close, '계속 풀기'); break;
+    case 'noear': noEar(); break; case 'nosay': noSay(); break; case 'place': ix.course.units.slice(0, +b.dataset.n).forEach(u => Store.raise('test', u.id, 1)); close(); break; case 'close': close(); break;
+    case 'quit': if (R.kind === 'place') { App.ask('배치 시험을 그만둘까요?', '지금까지 푼 답은 저장하지 않아요.', '그만두기', close, '계속 풀기'); break; } App.ask('레슨을 그만둘까요?', '이번 레슨은 처음부터 다시 해야 해요. 푼 문제의 복습 기록은 남아요.', '그만두기', close, '계속 풀기'); break;
   }
 });
 function choose(i) { if (fb || !q().opts || i >= q().opts.length) return; sel = i; Voice.fx('tap'); box.querySelectorAll('.opt').forEach(b => { const y = +b.dataset.i === i; b.classList.toggle('sel', y); b.setAttribute('aria-pressed', y); }); const h = $('#hole'); if (h) h.textContent = q().opts[i]; if (q().type === 'pick') Voice.say(q().opts[i], rate()); ready(); }
@@ -141,5 +150,8 @@ window.Runner = { esc, set index(v) { ix = v; }, set done(f) { onEnd = f; }, opt
   lesson(L, lv) { open(fresh('lesson', E.lesson(ix, L, lv, this.opts()), { ref: L.id, lv })); },
   test(ui) { open(fresh('test', E.unitTest(ix, ui, this.opts()), { ref: ix.course.units[ui].id })); },
   review(ids) { open(fresh('review', E.reviewSet(ix, ids, Store.s.box, this.opts()))); },
+  place() { const p = E.placeStart(ix.course.units.length), r = fresh('place', E.placeSet(ix, E.placeUnit(p)), { p, hit: 0 }); r.total = 18; open(r); },
+  /* 드라마 대사 연습: 마이크를 쓸 수 있으면 말하고, 아니면 단어로 만듭니다. */
+  drama(id, lines) { const o = this.opts(); open(fresh('drama', lines.map(([en, ko], i) => { const it = { id: 'd:' + id + i, en, ko, unit: 0, ans: [en] }; return E.make(ix, o.speak && i % 3 !== 2 ? 'say' : o.sound && i % 2 ? 'hear' : 'build', it); }), { ref: id })); },
   resume() { try { const o = JSON.parse(Store.ls.get('malnaru:run')); if (o && Date.now() - o.at < 6e5 && o.R.i < o.R.qs.length) { o.R.t0 += Date.now() - o.at; open(o.R); return true; } } catch {} return false; } };
 })();

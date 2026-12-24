@@ -1,6 +1,6 @@
 const { test } = require('node:test'), A = require('node:assert');
 const { Engine: E } = require('../js/engine.js'), { COURSE } = require('../js/content-en.js'), { READING } = require('../js/reading-en.js');
-Object.assign(global, { COURSE, READING }); require('../js/content-en2.js'); require('../js/reading-en2.js');
+Object.assign(global, { COURSE, READING }); require('../js/content-en2.js'); require('../js/content-en3.js'); require('../js/content-en4.js'); require('../js/reading-en2.js'); require('../js/reading-en3.js'); require('../js/drama-en.js');
 const ix = E.indexCourse(COURSE, READING);
 test('줄임말과 문장부호, 대소문자를 같은 답으로 본다', () => {
   A.ok(E.check("i'm a new student", ['I am a new student.']).ok); A.ok(E.check("I can’t find my bag", ['I cannot find my bag.']).ok); A.ok(E.check('Let’s meet around three', ['Let us meet around three.']).ok);
@@ -41,4 +41,13 @@ test('시험을 통과하면 다음 단원이 열린다', () => { const st = E.b
 test('자료 검사: 겹치는 단어, 끊은 개수, 낱말 풀이, 근거 문장', () => {
   const seen = new Set(); for (const u of COURSE.units) { const ko = new Set(); for (const l of u.l) { A.equal(l.w.length, 7, l.t); A.equal(l.s.length, 5, l.t); for (const x of l.w) { const [en, k] = x.split('='); A.ok(!seen.has(en), '겹침 ' + en); seen.add(en); A.ok(!ko.has(k), '뜻 겹침 ' + k); ko.add(k); } } }
   for (const p of READING) { const all = p.p.flat(), t = all.map(x => x.split(' // ')[0].replace(/ \| /g, ' ')).join(' ').toLowerCase(); all.forEach(x => { const [a, b] = x.split(' // '); A.equal(a.split(' | ').length, b.split(' | ').length, a); }); for (const g in p.g) A.ok(t.includes(g), p.id + ' ' + g); for (const q of p.q) { A.ok(all[q[2]]); A.equal(new Set(q[1]).size, 4); } }
+});
+test('드라마 자료: 배역, 빈칸 보기, 문제', () => {
+  for (const e of global.DRAMA.ep) for (const x of e.l) {
+    if (typeof x === 'string') { const p = x.split('|'), m = p[1].match(/\[(.+?)\]/); A.ok(global.DRAMA.cast[p[0]], x); A.equal(p.length, m ? 4 : 3, x); if (m) A.equal(new Set([m[1], ...p[3].split(',')]).size, 3, x); }
+    else { A.equal(new Set(x.o).size, 3); A.ok(x.why); }
+  }
+});
+test('배치 시험은 실력에 맞는 단원을 찾는다', () => {
+  for (const level of [0, 1, 7, 20, 39, 40]) { let p = E.placeStart(COURSE.units.length), n = 0; while (p.lo < p.hi) { const u = E.placeUnit(p), qs = E.placeSet(ix, u); A.equal(qs.length, 3); p = E.placeNext(p, u < level); A.ok(++n < 8); } A.equal(p.lo, level); }
 });

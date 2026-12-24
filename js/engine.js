@@ -68,20 +68,21 @@ function indexCourse(course, reading) {
   (reading || []).forEach(p => Object.entries(p.g).forEach(([en, ko]) => { gloss['g:' + p.id + ':' + en] = { id: 'g:' + p.id + ':' + en, en, ko, unit: 0 }; }));
   return { course, words, sents, gloss, lessons, known };
 }
+const unitOf = (ix, lessonId) => ix.lessons.find(l => l.id === lessonId).unit;
 const item = (ix, id) => ix.words[id] || ix.sents[id] || ix.gloss[id];
 
 const pickOthers = (pool, me, key, n, r) => { const seen = new Set([me[key]]), out = []; for (const x of shuffle(pool, r)) { if (!seen.has(x[key]) && x.en !== me.en) { seen.add(x[key]); out.push(x); if (out.length === n) break; } } return out; };
 const tokens = s => s.replace(/[.,?!]/g, '').split(' ');
 
 function make(ix, type, it, r = Math.random) {
-  const all = Object.values(ix.words), uw = all.filter(x => x.unit === it.unit), near = uw.length > 8 ? uw : all;
+  const all = Object.values(ix.words), uw = all.filter(x => x.unit === it.unit), near = uw.length > 8 ? uw : all, one = near.filter(x => !x.en.includes(' ')), solo = one.length > 8 ? one : all.filter(x => !x.en.includes(' '));
   const q = { type, id: it.id, en: it.en, ko: it.ko };
   if (type === 'mean' || type === 'hearWord') { q.opts = shuffle([it, ...pickOthers(near, it, 'ko', 3, r)].map(x => x.ko), r); q.a = it.ko; }
   if (type === 'pick') { q.opts = shuffle([it, ...pickOthers(near, it, 'en', 3, r)].map(x => x.en), r); q.a = it.en; }
   if (type === 'sent') { const pool = Object.values(ix.sents); q.opts = shuffle([it, ...pickOthers(pool.filter(x => x.unit === it.unit), it, 'ko', 2, r)].map(x => x.ko), r); q.a = it.ko; }
   if (type === 'build' || type === 'hear') {
     const t = tokens(it.en), have = new Set(t.map(norm)), ex = [];
-    for (const x of shuffle(near, r)) { if (!x.en.includes(' ') && !have.has(norm(x.en))) { ex.push(x.en); if (ex.length === (t.length > 6 ? 2 : 3)) break; } }
+    for (const x of shuffle(solo, r)) { if (!have.has(norm(x.en))) { ex.push(x.en); if (ex.length === (t.length > 6 ? 2 : 3)) break; } }
     q.tiles = shuffle(t.concat(ex), r); q.ans = type === 'hear' ? [it.en] : it.ans;
   }
   if (type === 'blank' || type === 'fill') {
@@ -89,7 +90,7 @@ function make(ix, type, it, r = Math.random) {
     let k = t.findIndex(x => mine.has(norm(x)) && norm(x).length > 2);
     if (k < 0) k = t.reduce((b, x, i) => norm(x).length > norm(t[b]).length ? i : b, 0);
     const w = t[k].replace(/[.,?!]/g, ''); q.pre = t.slice(0, k).join(' '); q.post = t[k].slice(w.length) + ' ' + t.slice(k + 1).join(' '); q.word = w; q.ans = [w];
-    if (type === 'blank') { q.opts = shuffle([w, ...pickOthers(near.filter(x => !x.en.includes(' ')), { en: w.toLowerCase() }, 'en', 3, r).map(x => x.en)], r); q.a = w; }
+    if (type === 'blank') { q.opts = shuffle([w, ...pickOthers(solo, { en: w.toLowerCase() }, 'en', 3, r).map(x => x.en)], r); q.a = w; }
   }
   if (type === 'write') q.ans = it.ans;
   if (type === 'dict') q.ans = [it.en];
@@ -109,6 +110,13 @@ function lesson(ix, L, lv, o = {}, r = Math.random) {
 function unitTest(ix, ui, o = {}, r = Math.random) {
   const Ls = ix.lessons.filter(l => l.unit === ui), w = shuffle(Ls.flatMap(l => l.words), r), s = shuffle(Ls.flatMap(l => l.sents), r), m = (t, x) => make(ix, t, x, r), ear = o.sound === false;
   return [m('pick', w[0]), m('build', s[0]), m('mean', w[1]), m('fill', s[1]), m(ear ? 'build' : 'hear', s[2]), m('pick', w[2]), m('write', s[3]), m('blank', s[4]), m('build', s[5]), m('write', s[6])];
+}
+/* 배치 시험: 단원을 반씩 좁혀 가며 세 문제씩 묻습니다. lo는 시작할 단원입니다. */
+const placeStart = n => ({ lo: 0, hi: n }), placeUnit = p => (p.lo + p.hi) >> 1;
+const placeNext = (p, pass) => { const u = placeUnit(p); return pass ? { lo: u + 1, hi: p.hi } : { lo: p.lo, hi: u }; };
+function placeSet(ix, ui, r = Math.random) {
+  const Ls = ix.lessons.filter(l => l.unit === ui), w = shuffle(Ls.flatMap(l => l.words), r), s = shuffle(Ls.flatMap(l => l.sents), r);
+  return [make(ix, 'pick', w[0], r), make(ix, 'blank', s[0], r), make(ix, 'build', s[1], r)];
 }
 function reviewSet(ix, ids, box, o = {}, r = Math.random) {
   return ids.map(id => { const it = item(ix, id), b = (box[id] || {}).b || 0; let t;
@@ -173,5 +181,5 @@ function openTo(ix, st) {
   const now = list.find(x => x.open && x.lv === 0 && !st.test[ix.course.units[x.L.unit].id]);
   return { unitOpen, list, now: now ? now.L.id : null };
 }
-root.Engine = { shuffle, dayKey, addDays, norm, dist, check, diff, spoken, indexCourse, item, make, match, lesson, unitTest, reviewSet, grade, dueList, blank, merge, clean, dayStat, streak, openTo };
+root.Engine = { shuffle, dayKey, addDays, norm, dist, check, diff, spoken, indexCourse, unitOf, item, make, match, lesson, unitTest, placeStart, placeUnit, placeNext, placeSet, reviewSet, grade, dueList, blank, merge, clean, dayStat, streak, openTo };
 })(typeof window === 'undefined' ? module.exports : window);

@@ -27,8 +27,9 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `js/content-en.js`, `js/content-en2.js` | 영어 코스 (단원 20, 레슨 80, 단어 560, 문장 400) |
-| `js/reading-en.js`, `js/reading-en2.js` | 독해 글 12편 |
+| `js/content-en.js`, `content-en2~4.js` | 영어 코스 (단원 40, 레슨 160, 단어 1120, 문장 800) |
+| `js/reading-en.js`, `reading-en2~3.js` | 독해 글 20편 |
+| `js/drama-en.js` | 미니 드라마 「자정의 신청곡」 10화 |
 | `js/engine.js` | 문제 만들기, 채점, 복습 간격, 기록 합치기 |
 | `js/store.js`, `js/sync.js` | 기기 저장, 드라이브 동기화 |
 | `js/voice.js`, `js/art.js` | 소리와 말하기, 그림 |
