@@ -1,6 +1,6 @@
 /* 앱 파일을 기기에 저장해 인터넷 없이도 열리게 합니다. 파일을 고치면 V를 올려 주세요. */
-const V = 'malnaru-5', FONT = 'malnaru-font';
-const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-180.png', ...['config', 'content-en', 'reading-en', 'content-en2', 'reading-en2', 'content-en3', 'content-en4', 'reading-en3', 'drama-en', 'engine', 'store', 'voice', 'sync', 'art', 'runner', 'app'].map(f => `js/${f}.js`)];
+const V = 'malnaru-6', FONT = 'malnaru-font';
+const FILES = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-180.png', ...['config', 'content-en', 'reading-en', 'content-en2', 'reading-en2', 'content-en3', 'content-en4', 'reading-en3', 'drama-en', 'lang', 'kana-ja', 'content-ja', 'course', 'engine', 'store', 'voice', 'sync', 'art', 'runner', 'app'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('malnaru-') && k !== V && k !== FONT).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

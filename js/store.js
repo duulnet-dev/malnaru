@@ -1,6 +1,6 @@
 /* 기기에 먼저 저장합니다. 다른 탭과 다른 기기의 기록은 덮어쓰지 않고 합칩니다. */
 (function () {
-const E = window.Engine, KEY = 'malnaru:en', mem = {};
+const E = window.Engine, KEY = 'malnaru:' + LANG.id, mem = {};
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } }, set(k, v) { mem[k] = v; try { localStorage.setItem(k, v); return true; } catch { return false; } }, del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch {} } };
 const parse = t => { try { return E.clean(JSON.parse(t)); } catch { return null; } };
 let st = parse(ls.get(KEY)) || E.blank();
@@ -19,7 +19,9 @@ const Store = window.Store = {
   setting(k, v) { change(s => { s.set = { ...s.set, [k]: v, t: Date.now() }; }); },
   reset() { const e = st.epoch + 1, set = st.set; st = E.blank(); st.epoch = e; st.set = set; save(); onLocal(); emit(); },
   absorb(x) { const c = E.clean(x); if (!c) return false; const before = JSON.stringify(st); st = E.clean(E.merge(st, c)); if (JSON.stringify(st) !== before) { save(); emit(); } return true; },
-  export: () => JSON.stringify(st)
+  /* 파일에는 언어를 적어 두어, 다른 언어의 기록과 섞이지 않게 합니다. */
+  export: () => JSON.stringify({ ...st, lang: LANG.id }), fits: x => ((x && x.lang) || 'en') === LANG.id,
+  peek(id) { return parse(ls.get('malnaru:' + id)); }
 };
 addEventListener('storage', e => { if (e.key === KEY && e.newValue) { const c = parse(e.newValue); if (c) { st = E.merge(st, c); emit(); } } });
 })();

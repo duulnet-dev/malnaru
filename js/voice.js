@@ -2,10 +2,10 @@
 (function () {
 let tts = null, voices = [], ctx = null, off = false, cur = 0, quiet = 0, keep = null; const mute = new Set();
 const syn = window.speechSynthesis, inClaude = !!window.claude?.use;
-const load = () => { voices = syn ? syn.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang)) : []; };
+const load = () => { voices = syn ? syn.getVoices().filter(v => LANG.re.test(v.lang)) : []; };
 if (syn) { load(); syn.addEventListener?.('voiceschanged', load); }
 if (inClaude) claude.use('tts').then(t => { tts = t; }).catch(() => {});
-const score = v => (/en[-_]US/i.test(v.lang) ? 4 : 0) + (/natural|neural|premium|enhanced/i.test(v.name) ? 6 : 0) + (/google|samantha|aria|jenny|ava/i.test(v.name) ? 3 : 0);
+const VKEY = 'malnaru:voice:' + LANG.id, score = v => (Store.ls.get(VKEY) === v.voiceURI ? 99 : 0) + (/natural|neural|premium|enhanced/i.test(v.name) ? 6 : 0) + LANG.voices(v);
 const ranked = () => voices.slice().sort((a, b) => (mute.has(a.voiceURI) - mute.has(b.voiceURI)) || score(b) - score(a));
 const talking = on => document.body.classList.toggle('talking', on);
 /* 멈춘 직후에 바로 말하면 소리가 빠지는 브라우저가 있어 잠깐 쉽니다. */
@@ -21,11 +21,12 @@ const speak = (text, rate, pitch, v, me) => new Promise(ok => {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let noMic = false;
 window.Voice = {
   get can() { return !off && (!!tts || voices.length > 0); },
+  get list() { return ranked().map(v => [v.voiceURI, v.name]); }, choose(uri) { Store.ls.set(VKEY, uri); }, onVoices(f) { syn?.addEventListener?.('voiceschanged', f); },
   get mic() { return !!SR && !noMic; },
   /* 소리가 안 나면 다른 목소리로 바꿔 가며 읽고, 끝내 안 나면 'mute'를 돌려줍니다. */
   async say(text, rate = 1, pitch = 1) {
-    const me = ++cur; talking(false);
-    if (tts) { try { talking(true); await tts.speak(text, { rate: Math.max(.7, rate), language: 'en' }); return 'done'; } catch (e) { if (e?.code === 'not_granted') tts = null; return me === cur ? 'mute' : 'cut'; } finally { if (me === cur) talking(false); } }
+    const me = ++cur; talking(false); text = LANG.say(text);
+    if (tts) { try { talking(true); await tts.speak(text, { rate: Math.max(.7, rate), language: LANG.id }); return 'done'; } catch (e) { if (e?.code === 'not_granted') tts = null; return me === cur ? 'mute' : 'cut'; } finally { if (me === cur) talking(false); } }
     if (!syn || !voices.length) return 'mute';
     hush(); const wait = quiet - Date.now(); if (wait > 0) { await new Promise(r => setTimeout(r, wait)); if (me !== cur) return 'cut'; }
     let r = 'mute';
@@ -45,7 +46,7 @@ window.Voice = {
   },
   /* 들린 말들을 돌려줍니다. 못 쓰는 기기면 'blocked', 도중에 그만두면 'cancel' */
   listen(onState) {
-    const r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 4; let done = false;
+    const r = new SR(); r.lang = LANG.speech; r.interimResults = false; r.maxAlternatives = 4; let done = false;
     let end; const p = new Promise(ok => { end = v => { if (!done) { done = true; ok(v); } };
       r.onresult = e => end([...e.results[0]].map(a => a.transcript)); r.onerror = e => { if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { noMic = true; end('blocked'); } else end([]); }; r.onend = () => end([]); r.onstart = () => onState?.(); try { r.start(); } catch { end([]); } });
     p.stop = () => { try { r.stop(); } catch {} }; p.cancel = () => { end('cancel'); try { r.abort(); } catch {} }; return p;

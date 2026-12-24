@@ -2,7 +2,8 @@
    기기마다 자기 파일 하나만 쓰고 나머지는 읽어서 합치므로, 동시에 써도 서로 지우지 않습니다. */
 (function () {
 const S = window.Store, POLL = 15000, API = 'https://www.googleapis.com', SCOPE = 'https://www.googleapis.com/auth/drive.file', FOLDER = '말나루영어';
-const mine = 'malnaru-en-' + S.dev + '.json', seen = {};
+/* 언어마다 파일이 따로여서 영어와 일본어 기록이 섞이지 않습니다. */
+const PRE = 'malnaru-' + LANG.id + '-', mine = PRE + S.dev + '.json', seen = {};
 let token = null, client = null, myId = null, folders = null, state = 'off', dirty = true, running = null, again = false, timer = 0, last = 0, cloud = null;
 const subs = new Set(), set = (s) => { state = s; subs.forEach(f => f()); };
 try { const t = JSON.parse(sessionStorage.getItem('malnaru:tok')); if (t && t.exp > Date.now() + 60000) token = t; } catch {}
@@ -29,12 +30,13 @@ async function findFolders() {
 }
 async function pull() {
   if (!folders || !myId) await findFolders();
-  const files = await list(`(${folders.map(id => `'${id}' in parents`).join(' or ')}) and name contains 'malnaru-en-'`, 'id,name,md5Checksum');
+  const files = await list(`(${folders.map(id => `'${id}' in parents`).join(' or ')}) and name contains '${PRE}'`, 'id,name,md5Checksum');
+  files.splice(0, files.length, ...files.filter(f => f.name.startsWith(PRE)));
   const own = files.find(f => f.name === mine); myId = own ? own.id : null; if (!own) dirty = true;
   for (const f of files) {
     if (seen[f.id] === f.md5Checksum) continue;
     const t = await (await api('/drive/v3/files/' + encodeURIComponent(f.id) + '?alt=media')).text();
-    try { S.absorb(JSON.parse(t)); } catch {}
+    try { const x = JSON.parse(t); if (S.fits(x)) S.absorb(x); } catch {}
     seen[f.id] = f.md5Checksum;
   }
 }
@@ -42,7 +44,7 @@ async function push() {
   const body = S.export(); let r; dirty = false;
   try {
     if (myId) r = await api('/upload/drive/v3/files/' + encodeURIComponent(myId) + '?uploadType=media&fields=id,md5Checksum', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
-    else { const b = 'mn' + Math.random().toString(36).slice(2); r = await api('/upload/drive/v3/files?uploadType=multipart&fields=id,md5Checksum', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: mine, parents: [folders[0]], mimeType: 'application/json', description: '말나루 영어 앱의 학습 기록이에요. 지우거나 고치지 마세요.' })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--` }); }
+    else { const b = 'mn' + Math.random().toString(36).slice(2); r = await api('/upload/drive/v3/files?uploadType=multipart&fields=id,md5Checksum', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: mine, parents: [folders[0]], mimeType: 'application/json', description: '말나루 ' + LANG.name + ' 앱의 학습 기록이에요. 지우거나 고치지 마세요.' })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--` }); }
     const j = await r.json(); myId = j.id; seen[j.id] = j.md5Checksum;
   } catch (e) { dirty = true; if (e.status === 404) { myId = null; folders = null; } throw e; }
 }
@@ -88,7 +90,7 @@ async function connect() {
 function disconnect() { token = null; myId = null; folders = null; client = null; dirty = true; for (const k in seen) delete seen[k]; try { sessionStorage.removeItem('malnaru:tok'); } catch {} S.ls.del('malnaru:drive'); set('off'); }
 /* claude.ai 안에서 미리 볼 때만 쓰는 임시 저장소. 배포한 앱에서는 쓰지 않습니다. */
 async function preview() {
-  if (!window.claude?.use) return;
+  if (!window.claude?.use || LANG.id !== 'en') return;
   try {
     const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return;
     const id = await user.id(); if (!id) return;
@@ -98,7 +100,9 @@ async function preview() {
     set('ok');
   } catch {}
 }
-window.Sync = { on: f => subs.add(f), get state() { return state; }, get last() { return last; }, get cloud() { return !!cloud; }, linked, clientId, connect, disconnect, prepare, now: go };
+/* 언어를 바꾸기 전에 아직 못 올린 기록을 올립니다. 오래 걸리면 기다리지 않고, 다음에 열 때 올립니다. */
+const flush = () => dirty && linked() && token ? Promise.race([run(), new Promise(r => setTimeout(r, 2500))]) : Promise.resolve();
+window.Sync = { flush, on: f => subs.add(f), get state() { return state; }, get last() { return last; }, get cloud() { return !!cloud; }, linked, clientId, connect, disconnect, prepare, now: go };
 if (linked()) set(token ? 'busy' : 'auth');
 prepare(); preview(); if (linked() && token) run();
 })();

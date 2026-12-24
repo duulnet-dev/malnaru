@@ -116,3 +116,16 @@ dialog{border:0;border-radius:28px;padding:26px 24px;width:min(460px,calc(100vw 
 .heard{min-height:1.5em;margin-top:14px;text-align:center;color:var(--mut)}
 .talking .q .say .ic{animation:talk .7s infinite alternate}@keyframes talk{to{transform:scale(1.22)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 일본어 */
+[lang=ja]{font-family:"IBM Plex Sans JP","Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;word-break:keep-all;overflow-wrap:anywhere}.prose [lang=ja]{word-break:normal;line-height:2.15}
+ruby{ruby-align:center}rt{font-size:.5em;font-weight:500;line-height:1.1;user-select:none}.noruby rt{display:none}
+.word strong[lang=ja],.word.long strong[lang=ja]{line-height:1.7}.kana strong{font-size:clamp(72px,20vw,104px)!important;line-height:1.25!important;font-family:"Klee One","IBM Plex Sans JP",sans-serif}
+.tile[lang=ja]{min-height:58px;padding:6px 14px}.line:has(.tile[lang=ja]){line-height:1.6}.gap[lang=ja]{line-height:2.3}.gap b rt{font-size:.45em}
+.hearKana .opt [lang=ja],.pick .opt [lang=ja]{font-size:21px;line-height:1.6}
+.ro{min-height:1.6em;margin:8px 4px 0;font-size:19px;font-weight:600;color:var(--mut)}.gap+.ro{margin-top:-10px}
+.pad{width:min(100%,300px,46vh);aspect-ratio:1;margin:0 auto}.pad canvas{width:100%;height:100%;display:block;border-radius:24px;background:var(--card);box-shadow:0 4px 0 var(--line);touch-action:none;cursor:crosshair}.trace .word{margin:12px 0 14px;justify-content:center}.trace .word em{flex-basis:auto;font-size:22px;font-weight:600}.trace .heard{text-align:center;min-height:1.6em}
+.lang{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 8px 0 14px;border-radius:99px;font-size:15px;line-height:1;font-weight:600;background:var(--card);color:inherit}.lang .ic{width:20px;height:20px}.top .lang{margin-left:10px;font-family:"IBM Plex Sans KR",sans-serif;vertical-align:middle}#nav .lang{display:none}
+#vs{min-height:44px;max-width:min(260px,60vw);padding:0 10px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:inherit;font:inherit}#voice small{flex-basis:100%;font-weight:400;color:var(--mut)}
+@media(min-width:800px){#nav .lang{display:inline-flex;width:72px;padding:0 4px;justify-content:center;background:var(--soft);flex-direction:row;flex:none;font-size:14px}.top .lang{display:none}}
+@media(min-width:1120px){#nav .lang{width:auto;margin:0 0 10px;font-size:16px;justify-content:space-between;padding:0 14px}}
